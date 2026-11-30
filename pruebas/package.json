@@ -1,0 +1,7 @@
+{
+  "name": "nuplan-pruebas",
+  "private": true,
+  "description": "Batería de pruebas de NuPlan y la app de la consultante (ver LEEME.md)",
+  "scripts": { "test": "./todas.sh" },
+  "dependencies": { "@supabase/supabase-js": "2.97.0" }
+}

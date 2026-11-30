@@ -461,6 +461,44 @@
   .porc-mac .mac b{font-family:var(--mono);font-size:1.1rem;color:var(--coral-dark);}
   .porc-mac .mac small{font-family:var(--mono);font-size:1rem;color:var(--muted);}
   .porc-mac .mac-nota{flex:1 1 100%;margin:0;color:var(--muted);font-size:1rem;}
+  /* cuestionario de hábitos, perfil y su día (Ro, 25/11) */
+  .hq-preg{margin:0 0 20px;}
+  .hq-preg>p{margin:0 0 8px;font-weight:600;font-size:1.05rem;line-height:1.4;}
+  .hq-ops{display:flex;flex-wrap:wrap;gap:8px;}
+  .hq-ops button{min-height:44px;padding:8px 14px;border:1.5px solid var(--borde);border-radius:999px;background:#fff;font:inherit;font-size:1rem;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-align:left;line-height:1.3;}
+  .hq-ops button small{font-family:var(--mono);font-size:1rem;color:var(--muted);white-space:nowrap;}
+  .hq-ops button.on{background:var(--coral);border-color:var(--coral);color:#fff;}
+  .hq-ops button.on small{color:#fff;}
+  .hq-ops button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+  .hq-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:4px 0 14px;font-size:1rem;}
+  .hq-total b{font-family:var(--mono);font-size:1.7rem;color:var(--coral-dark);line-height:1;}
+  .perfil-hab .barras{display:grid;grid-template-columns:1fr;gap:0 32px;}
+  @media(min-width:760px){ .perfil-hab .barras{grid-template-columns:1fr 1fr;} }
+  .perfil-hab .barra{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 0 12px;}
+  .perfil-hab .barra .n{flex:1 1 auto;font-weight:600;font-size:1rem;}
+  .perfil-hab .barra .v{font-family:var(--mono);font-size:1rem;color:var(--coral-dark);}
+  .perfil-hab .barra .pista{flex:1 1 100%;height:12px;border-radius:999px;background:var(--tinte-2);overflow:hidden;}
+  .perfil-hab .barra .pista i{display:block;height:100%;border-radius:999px;background:var(--coral-light);}
+  .perfil-hab .barra.empezar .pista i{background:var(--coral-dark);}
+  .perfil-hab .barra .nv{flex:1 1 100%;font-size:1rem;color:var(--muted);}
+  .perfil-hab .barra.empezar .nv{color:var(--coral-dark);font-weight:600;}
+  #hq-perfil:not(:empty){margin:6px 0 18px;padding:16px;border-radius:var(--r-lg);background:var(--tinte);}
+  .tu-dia{list-style:none;margin:6px 0 0 8px;padding:0;border-left:2px solid var(--accent);}
+  .tu-dia li{position:relative;padding:0 0 14px 22px;font-size:1rem;line-height:1.45;}
+  .tu-dia li::before{content:"";position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--coral);}
+  .tu-dia .h{font-family:var(--mono);font-weight:700;color:var(--coral-dark);margin-right:10px;}
+  .tu-dia .c{font-weight:700;}
+  .tu-dia .e{display:block;color:var(--texto);}
+  @media print{
+    .perfil-hab .barras{grid-template-columns:1fr 1fr;gap:0 8mm;}
+    .perfil-hab .barra{margin:0 0 5px;}
+    .perfil-hab .barra .pista{height:8px;}
+    .perfil-hab .barra .pista,.perfil-hab .barra .pista i,.tu-dia li::before{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .perfil-hab .barra .n,.perfil-hab .barra .v,.perfil-hab .barra .nv,.tu-dia li{font-size:10pt;}
+    .perfil-hab .barra .nv{flex:0 0 auto;}
+    .tu-dia li{padding-bottom:5px;}
+    .hq-total b{font-size:16pt;}
+  }
   .comida.porc-comida{padding:20px 22px;}
   .porc-cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px;}
   .porc-cab .tipo{margin:0;}
@@ -1709,6 +1747,18 @@
         <button type="button" class="chip" data-cena="igual" onclick="elegirCena('igual')">Igual que el almuerzo</button>
       </div>
     </div>
+    <div class="caja" id="hq-caja">
+      <span class="sub">Cuestionario de hábitos</span>
+      <p class="bajada" style="margin-bottom:16px;font-size:1rem;">Preguntale cómo come hoy. Cada respuesta suma puntos: sale su perfil de hábitos y se marcan los micro hábitos para empezar. Es opcional: sin responder, el plan sale igual.</p>
+      <div id="hq-preguntas"></div>
+      <div id="hq-perfil" class="perfil-hab" aria-live="polite"></div>
+      <span class="sub">Su día</span>
+      <div class="grid2">
+        <label class="campo">Se levanta a las<input type="time" id="hq-despierta" value="07:00" step="900"></label>
+        <label class="campo">Se acuesta a las<input type="time" id="hq-duerme" value="23:00" step="900"></label>
+      </div>
+      <ol class="tu-dia" id="hq-dia"></ol>
+    </div>
     <div class="caja">
       <span class="sub">Micro hábitos para empezar</span>
       <p class="bajada" style="margin-bottom:10px;font-size:1rem;">Lo primero que tiene que mejorar. Elegí hasta tres.</p>
@@ -1832,6 +1882,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0/dist/umd/supabase.js"></script>
 <script src="/plan/menu-ro.js"></script>
 <script src="/plan/porciones-ro.js"></script>
+<script src="/plan/habitos-ro.js"></script>
 <script>
 /* =====================================================================
    CONFIGURACIÓN · misma base y misma clave pública que la app
@@ -2373,6 +2424,7 @@ function limpiarFormularioPlan(){
   $("d-restricciones").value=""; $("d-objetivos").value=""; $("d-habito-libre").value="";
   $("d-ocultar").checked=false; $("d-manual").value=""; $("d-actividad").value=ACTIVIDAD[0].value;
   if($("chips-cena")) elegirCena("sin");
+  hqLimpiar();
 }
 function deselegirPaciente(){
   elegirPaciente.n++; plan.gen++; cerrarCorregirNombre();
@@ -2690,7 +2742,7 @@ async function generarPlan(modo){
   if(ocupado()) return;
   if(edadFalta()){ irPaso(2); pintarFaltaEdad(true); return; }
   if(!chipsElegidos("chips-objetivo").length){ irPaso(3); avisarFaltaObjetivo(); return; }
-  plan.pref=preferenciasActuales();
+  plan.pref=preferenciasActuales(); var habitosPlan=hqResumen();
   // se congela todo lo que el plan necesita: si Rosana cambia de paciente mientras la IA trabaja, el plan igual se guarda en la ficha correcta
   // si Rosana ya corrigió y guardó este plan, el nuevo va aparte: el corregido queda en Planes guardados
   var aparte=!!(plan.corregido && plan.docId);
@@ -2728,6 +2780,7 @@ async function generarPlan(modo){
     if(agua.litros){ data.hydrationPlan.targetLiters=agua.litros; data.hydrationPlan.equivalentGlasses=agua.vasos; data.hydrationPlan.base=agua.usaPic?"30 ml/kg sobre PIC":"30 ml/kg sobre peso actual"; }
     // la app lee healthyPlate como "Distribución de macronutrientes" (proteína / carbos / grasas): siempre van los macros del cálculo, nunca el plato
     data.healthyPlate=macrosDe(met, data.healthyPlate);
+    if(habitosPlan) data.habitos=habitosPlan; else delete data.habitos;
     // el plato (vegetales / proteína / carbohidrato) viaja aparte: el que Rosana definió a mano en el paso 4, o el automático
     data.platePortions={vegetablesPct:plato.veg, proteinsPct:plato.prot, carbsPct:plato.carb, manual:!!platoManual};
     // las recomendaciones generales viajan dentro del mismo campo que la app ya muestra; "general" marca cuáles son
@@ -2948,6 +3001,62 @@ function htmlMacros(p){
     una("Carbohidratos", m.c, m.pct.c)+una("Grasas", m.g, m.pct.g)+
     '<p class="mac-nota">Macronutrientes aproximados de las porciones de este plan.</p></div>';
 }
+/* ---------- cuestionario de hábitos (la dinámica de la app del principio, Ro 25/11): preguntas con puntaje → perfil → micro hábitos → su día */
+var hq={ resp:{}, toco:false, manualMH:false };
+function hqPintar(){
+  if(!window.NPHab || !$("hq-preguntas")) return;
+  var H=NPHab;
+  $("hq-preguntas").innerHTML=H.PREGUNTAS.map(function(q){
+    return '<div class="hq-preg"><p id="hq-t-'+q.id+'">'+esc(q.t)+'</p><div class="hq-ops" role="radiogroup" aria-labelledby="hq-t-'+q.id+'">'+q.o.map(function(o, i){ var on=hq.resp[q.id]===i;
+      return '<button type="button" role="radio" aria-checked="'+on+'" class="'+(on?'on':'')+'" data-q="'+q.id+'" data-i="'+i+'">'+esc(o[0])+' <small>'+H.puntosTxt(o[1])+'</small></button>'; }).join("")+'</div></div>'; }).join("");
+  hqPerfil(); hqDia();
+}
+function hqPerfil(){
+  var el=$("hq-perfil"); if(!el || !window.NPHab) return;
+  var H=NPHab, p=H.puntaje(hq.resp);
+  el.innerHTML = p.respondidas ? htmlPerfilHab({ puntaje:p.pts, max:p.max, respondidas:p.respondidas, perfil:H.perfil(hq.resp), empezar:H.paraEmpezar(hq.resp).map(function(x){ return x.k; }) }, true) : "";
+}
+function hqDia(){
+  var el=$("hq-dia"); if(!el || !window.NPHab) return;
+  var hs=NPHab.horarios($("hq-despierta").value, $("hq-duerme").value);
+  el.innerHTML = hs ? NPPorc.MOMENTOS.map(function(mo){ return '<li><span class="h">'+hs[mo.k]+'</span> <span class="c">'+esc(mo.t)+'</span></li>'; }).join("")
+    : '<li><span class="e">Revisá los horarios: entre que se levanta y se acuesta tiene que haber 10 horas o más.</span></li>';
+}
+function hqResponder(b){
+  var id=b.getAttribute("data-q"), i=+b.getAttribute("data-i");
+  if(hq.resp[id]===i) delete hq.resp[id]; else hq.resp[id]=i;
+  b.parentNode.querySelectorAll("button").forEach(function(x){ var on=hq.resp[id]===+x.getAttribute("data-i"); x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
+  hqPerfil(); hqSugerir();
+}
+/* los micro hábitos se marcan solos según las áreas más bajas, hasta que Ro toque uno */
+function hqSugerir(){
+  if(hq.manualMH || !$("chips-habitos")) return;
+  var s=NPHab.sugeridos(hq.resp, 3);
+  $("chips-habitos").querySelectorAll(".chip").forEach(function(c){ c.classList.toggle("on", s.indexOf(c.dataset.v)>=0); });
+  var a=$("hab-aviso"); if(a){ a.className="aviso"; a.textContent = s.length ? "Marcados según su perfil de hábitos. Podés cambiarlos." : ""; }
+}
+function hqResumen(){ return window.NPHab && $("hq-despierta") ? NPHab.resumen(hq.resp, $("hq-despierta").value, $("hq-duerme").value, hq.toco) : null; }
+function hqLimpiar(){ hq.resp={}; hq.toco=false; hq.manualMH=false; if($("hq-despierta")){ $("hq-despierta").value="07:00"; $("hq-duerme").value="23:00"; } hqPintar(); }
+function horaDe(d, mo){ var hs=d && d.habitos && d.habitos.horarios; return hs && hs[mo.k] ? hs[mo.k]+" hs" : mo.h; }
+function htmlPerfilHab(hb, enPaso){
+  if(!hb || !hb.respondidas || !window.NPHab) return "";
+  var emp=hb.empezar||[], N=NPHab.PREGUNTAS.length;
+  var barras=(hb.perfil||[]).filter(function(x){ return x && x.pct!=null; }).map(function(x){ var e=emp.indexOf(x.k)>=0;
+    return '<div class="barra'+(e?' empezar':'')+'"><span class="n">'+esc(x.t)+'</span><span class="v">'+x.pct+' %</span><span class="pista" aria-hidden="true"><i style="width:'+Math.max(3, x.pct)+'%"></i></span><span class="nv">'+esc(e ? "Para empezar" : (x.nivel||""))+'</span></div>'; }).join("");
+  var cuerpo='<p class="hq-total"><b>'+hb.puntaje+'</b><span>de '+hb.max+' puntos'+(hb.respondidas<N?' · '+hb.respondidas+' de '+N+' preguntas':'')+'</span></p><div class="barras">'+barras+'</div>'+
+    (emp.length?'<p class="nota" style="margin:4px 0 0">Para empezar: '+emp.map(function(k){ var a=NPHab.area(k); return a ? a.t.toLowerCase() : k; }).join(", ")+'.</p>':'');
+  return enPaso ? cuerpo : '<div class="bloque-res perfil-hab" id="perfil-hab"><h3>Tu perfil de hábitos</h3>'+cuerpo+'</div>';
+}
+function htmlTuDia(d){
+  var hb=d && d.habitos, hs=hb && hb.horarios; if(!hs) return "";
+  var porc=conPorciones(d) && NPPorc.menuDia, lunes=(d.weeklyMenu||[])[0]||{}, liviana=!!(d.porciones && d.porciones.cenaSinCarbo!==false);
+  var filas=NPPorc.MOMENTOS.map(function(mo){
+    var ej="";
+    if(NPPorc.PRINCIPAL[mo.k]){ var c=(lunes.comidas||[]).filter(function(x){ return x.k===mo.k; })[0]; if(c) ej=c.t; }
+    else if(porc) ej=NPPorc.menuDia(d.porciones, 0, mo.k)||"";
+    return '<li><span class="h">'+esc(hs[mo.k])+'</span> <span class="c">'+esc(mo.k==="cena" && liviana ? "Cena liviana" : mo.t)+'</span>'+(ej?' <span class="e">'+esc(ej)+'</span>':'')+'</li>'; }).join("");
+  return '<div class="bloque-res" id="tu-dia"><h3>Tu día</h3><p class="nota-semana">Te levantás a las '+esc(hb.despierta||"")+' y te acostás a las '+esc(hb.duerme||"")+'. Así se reparten tus comidas, con un ejemplo de cada una.</p><ol class="tu-dia">'+filas+'</ol></div>';
+}
 function htmlPorciones(d){
   var P=NPPorc, p=d.porciones, est=P.estado(p);
   var h='<div class="bloque-res" id="porciones"><h3>Tus comidas, por porciones</h3>'+
@@ -2980,7 +3089,7 @@ function htmlPorciones(d){
     if(faltan.length) filas+='<div class="porc-mas no-imprimir"><select data-k="'+mo.k+'" onchange="porcAgregar(this)" aria-label="Agregar en '+esc(mo.t.toLowerCase())+'"><option value="">+ Agregar</option>'+
       faltan.map(function(gr){ return '<option value="'+gr.k+'">'+esc(PORC_AGREGAR[gr.k]||gr.t)+'</option>'; }).join("")+'</select></div>';
     var vacia = !hay && !principal && mo.k!=="desayuno" && mo.k!=="merienda";
-    return '<div class="comida porc-comida'+(vacia?' vacia no-imprimir':'')+'" data-porc-k="'+mo.k+'"><div class="porc-cab"><span class="tipo">'+esc(mo.t)+'</span><span class="hora">'+esc(mo.h)+'</span></div>'+
+    return '<div class="comida porc-comida'+(vacia?' vacia no-imprimir':'')+'" data-porc-k="'+mo.k+'"><div class="porc-cab"><span class="tipo">'+esc(mo.t)+'</span><span class="hora">'+esc(horaDe(d, mo))+'</span></div>'+
       filas+edTexto("tip", (p.tips||{})[mo.k]||"", "p", "tip", "Consejo para esta comida (opcional)")+'</div>';
   }).join("");
   return h+'</div>';
@@ -3047,7 +3156,7 @@ function planParaApp(d){
   var hp=d.hydrationPlan||{};
   return { v:1, fecha:hoyLocalISO(),
     porciones:Object.assign({ comidas:p.comidas, tips:p.tips||{}, tipo:p.dieta||"n", celiaco:!!p.celiaco, cenaSinCarbo:p.cenaSinCarbo!==false }, p.opciones ? { opciones:p.opciones } : {}),
-    semana:sem, recomendaciones:recos,
+    semana:sem, recomendaciones:recos, horarios:(d.habitos&&d.habitos.horarios)||null,
     agua: hp.targetLiters ? { litros:hp.targetLiters, vasos:hp.equivalentGlasses||null } : null };
 }
 function firmaPlanApp(d){ try{ var x=planParaApp(d); delete x.fecha; return JSON.stringify(x); }catch(e){ return ""; } }
@@ -3265,6 +3374,7 @@ function pintarPlan(d){
        '<li class="prot"><b>'+p.prot+'%</b><span>proteína</span></li>'+
        '<li class="carb"><b>'+p.carb+'%</b><span>carbohidrato</span></li>'+agua+'</ul></div></div>';
   }
+  h+=htmlPerfilHab(d.habitos)+htmlTuDia(d);
   h+='<p class="ayuda-edicion solo-edicion">Tocá cualquier texto para cambiarlo. Con × sacás un renglón o una comida, con + agregás. Al final, Guardar cambios.</p>';
   if(conPorciones(d)) h+=htmlPorciones(d);
   else {
@@ -6172,6 +6282,10 @@ window.addEventListener("beforeunload", function(e){
     var b=e.target.closest(".chip"); if(!b || b.classList.contains("on")) return;
     if($("chips-habitos").querySelectorAll(".chip.on").length>=3){ e.stopPropagation(); e.preventDefault(); var a=$("hab-aviso"); a.className="aviso error"; a.textContent="Hasta tres. Sacá uno para elegir otro."; }
   }, true);
+  $("chips-habitos").addEventListener("click", function(e){ if(e.target.closest(".chip")) hq.manualMH=true; });
+  $("hq-preguntas").addEventListener("click", function(e){ var b=e.target.closest("button[data-q]"); if(b) hqResponder(b); });
+  ["hq-despierta","hq-duerme"].forEach(function(id){ $(id).addEventListener("input", function(){ hq.toco=true; hqDia(); }); });
+  hqPintar();
   armarChips("chips-reco", RECOMENDACIONES.map(function(r){ return r.chip; }), false);
   // las recomendaciones generales arrancan sin tildar: Ro elige cuáles van (cada una suma una hoja)
   armarChips("chips-dieta-rec", DIETAS, true); marcarChip("chips-dieta-rec","Normal");

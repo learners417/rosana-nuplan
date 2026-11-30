@@ -1729,7 +1729,7 @@ function plrComidas(ro){
     });
     if(!filas) return;
     var tip = por.tips[mo.k];
-    h += '<div class="plr-com"><div class="plr-cab"><b>' + mo.t + '</b><span>' + mo.h + '</span></div>' + filas + (tip ? '<p class="plr-tip">' + esc(tip) + '</p>' : '') + '</div>';
+    h += '<div class="plr-com"><div class="plr-cab"><b>' + mo.t + '</b><span>' + (P.horarios && /^\d\d:\d\d$/.test(P.horarios[mo.k] || "") ? P.horarios[mo.k] + " hs" : mo.h) + '</span></div>' + filas + (tip ? '<p class="plr-tip">' + esc(tip) + '</p>' : '') + '</div>';
   });
   h += '<p class="sub">Si una porción no te entra en esa comida, pasala a otra del mismo día.</p>';
   if(P.agua && P.agua.litros) h += '<div class="ejcard"><b>Agua</b>' + esc(String(P.agua.litros).replace(".", ",")) + ' litros por día' + (P.agua.vasos ? ', unos ' + esc(String(P.agua.vasos)) + ' vasos' : '') + '.</div>';

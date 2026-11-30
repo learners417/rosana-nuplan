@@ -2,7 +2,7 @@
 # Corre la batería: ./todas.sh (todas) o ./todas.sh u1_porciones n1_plan …  Resumen en out/todas.txt.
 # SITIO=/ruta/a/nuplan-vercel para probar otra copia (por defecto, ../nuplan-vercel).
 cd "$(dirname "$0")"; mkdir -p out
-LISTA=${@:-u1_porciones a1_api h1_paginas n1_plan n2_consulta n3_alta m1_miplan}
+LISTA=${@:-u1_porciones a1_api h1_paginas n1_plan n2_consulta n3_alta n4_habitos m1_miplan}
 : > out/todas.txt
 for t in $LISTA; do
   t=${t%.cjs}

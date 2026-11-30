@@ -16,6 +16,7 @@ Nada sale a internet: ni Supabase de verdad, ni GHL, ni Resend, ni la IA.
 | n1_plan | NuPlan: plan por porciones, editar, guardar, mail, mandar a la app, impreso ≤ 6 hojas |
 | n2_consulta | NuPlan: nueva consulta en todas las empresas, persona nueva, escalas, cintura, laboratorio |
 | n3_alta | NuPlan → Programa: dar de alta a una consultante, punta a punta |
+| n4_habitos | NuPlan: cuestionario de hábitos con puntaje, perfil, micro hábitos sugeridos y su día con horarios (y plan/habitos-ro.js) |
 | m1_miplan | App de la consultante: entrar con código, «Tu plan de Rosana», comunidad e hitos |
 
 Requisitos: Node 20+ y Playwright con Chromium (`require("playwright")`).

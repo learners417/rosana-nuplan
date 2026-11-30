@@ -17,7 +17,8 @@ function planDeRo() {
   const p = globalThis.NPPorc.nuevo({ kcal: 1600 });
   const sem = globalThis.NPMenu.armarSemana({ tipo: "n" }).map((d) => ({ dia: d.dia, comidas: d.comidas.filter((c) => c.k === "almuerzo" || c.k === "cena").map((c) => ({ k: c.k, id: c.id, t: c.t, tipo: c.tipo || "" })) }));
   return { v: 1, fecha: isoHace(2), porciones: { comidas: p.comidas, tips: p.tips, tipo: "n", celiaco: false, cenaSinCarbo: true, opciones: { "desayuno.prot": ["1 vaso de kéfir", "2 claras de huevo"] } },
-    semana: sem, recomendaciones: [{ t: "Sumar fibra", c: "Legumbres, frutas con cáscara y cereales integrales." }], agua: { litros: 2, vasos: 8 } };
+    semana: sem, recomendaciones: [{ t: "Sumar fibra", c: "Legumbres, frutas con cáscara y cereales integrales." }], agua: { litros: 2, vasos: 8 },
+    horarios: { desayuno: "06:30", mm: "09:15", almuerzo: "12:15", merienda: "16:00", cena: "20:00" } };
 }
 function semilla() {
   const db = crearDB({ usuarios: [{ email: "lu@x.com", meta: {} }, { email: "nueva@x.com" }], profiles: [], programa_altas: [], programa_planes: [], programa_estado: [], programa_mensajes: [] });
@@ -73,6 +74,8 @@ function semilla() {
     await boton.click(); await page.waitForSelector("#plUI .plr-com", { timeout: 8000 });
     const comidas = await page.$$eval("#plUI .plr-com", (c) => c.map((x) => x.querySelector(".plr-cab b").textContent));
     ch("las cinco comidas con sus porciones", comidas.length === 5, comidas);
+    const horas = await page.$$eval("#plUI .plr-cab span", (h) => h.map((x) => x.textContent));
+    ch("cada comida con la hora de su día (la que armó Ro con el cuestionario)", horas[0] === "06:30 hs" && horas[4] === "20:00 hs", horas);
     const tx = await page.textContent("#plUI");
     ch("grupos con los nombres de Ro", /de proteínas \(lácteos y huevo\)/.test(tx) && /vitaminas y minerales \(frutas\)/.test(tx) && /grasa saludable/.test(tx) && /carbohidratos/.test(tx) && !/grasa buena/.test(tx));
     ch("en el desayuno, las opciones que sumó Ro", /1 vaso de kéfir/.test(tx) && /2 claras de huevo/.test(tx));

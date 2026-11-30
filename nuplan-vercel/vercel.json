@@ -8,14 +8,6 @@
     {
       "source": "/public/:path*",
       "destination": "/formulario/index.html"
-    },
-    {
-      "source": "/respaldo-empresas",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/respaldo-empresas/:path*",
-      "destination": "/index.html"
     }
   ],
   "redirects": [

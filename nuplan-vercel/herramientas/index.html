@@ -995,7 +995,7 @@
       <label class="empresa-caja" title="Empresa"><svg class="i" aria-hidden="true"><use href="#i-empresa"/></svg><select class="empresa-sel" id="empresa" aria-label="Empresa" onchange="cambiarEmpresa(this.value)"></select></label>
       <button class="barra-btn b-inicio" type="button" onclick="irA('inicio')" aria-label="Inicio"><svg class="i" aria-hidden="true"><use href="#i-inicio"/></svg><span>Inicio</span></button>
       <button type="button" class="barra-btn b-emp" onclick="abrirEmpresas()" aria-label="Empresas" title="Empresas, ferias y eventos"><svg class="i" aria-hidden="true"><use href="#i-empresa"/></svg><span>Empresas</span></button>
-      <button class="salir" type="button" onclick="salir()" title="Cierra la sesión en NuPlan y en Empresas e informes">Cerrar sesión</button>
+      <button class="salir" type="button" onclick="salir()" title="Cierra la sesión en NuPlan">Cerrar sesión</button>
     </div>
   </div>
 </div>
@@ -2412,7 +2412,7 @@ async function guardarNombre(){
   var r=await sb.from("patients").update({first_name:nombre, last_name:apellido}).eq("id",p.id).select("id");
   $("btn-nombre").disabled=false;
   if(r.error){ av.className="aviso error"; av.textContent="No se pudo guardar: "+errorLegible(r.error); return; }
-  if(!r.data||!r.data.length){ av.className="aviso error"; av.textContent="La app no permitió cambiar este nombre. Corregilo desde su ficha en Empresas e informes."; return; }
+  if(!r.data||!r.data.length){ av.className="aviso error"; av.textContent="La base no dejó cambiar este nombre con esta cuenta. No se cambió nada."; return; }
   p.first_name=nombre; p.last_name=apellido;
   pacientes.forEach(function(x){ if(x.id===p.id){ x.first_name=nombre; x.last_name=apellido; } });
   aplicarNombreLocal(p);
@@ -4138,7 +4138,7 @@ function leerLabConsulta(){
   var notas=$("lab-notas").value.trim(); fila.notes=notas||null; if(notas) hay=true;
   fila.lab_date=$("lab-fecha").value || $("c-fecha").value || new Date().toISOString().slice(0,10);
   if(con.labId){
-    if(!hay) return { error:"Para borrar este análisis, hacelo desde Empresas e informes: su ficha, pestaña Laboratorio.", el:$("lab-glucose") };
+    if(!hay) return { error:"El análisis no puede quedar vacío. Si se cargó por error, borrá la consulta desde la ficha: se borra con su laboratorio.", el:$("lab-glucose") };
     return { fila:fila, cambio:JSON.stringify(fila)!==con.labInicial };
   }
   return { fila:hay ? fila : null, cambio:hay };

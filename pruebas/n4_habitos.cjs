@@ -131,12 +131,23 @@ function semilla() {
     await page.click("#tu-dia >> text=+ agregar una comida");
     await page.keyboard.type("23:00"); await pon('#tu-dia li[data-tudia="x"] [data-ruta="t"]', "Antes de dormir");
     await pon('#tu-dia li[data-tudia="x"] [data-ruta="e"]', "Un té de tilo");
+    const hayIdeas = !!(await page.$('ul[data-lista="menuIdeas.carbsIdeas"]'));
+    ch("el menú de la semana se puede escribir a mano (un campo por almuerzo y cena)", (await page.$$eval("#semana [data-semana]", (e) => e.filter((x) => x.isContentEditable && x.offsetParent).length)) >= 10);
+    await pon('#semana [data-semana="0|almuerzo"]', "Tarta de zapallitos con ensalada");
+    if (hayIdeas) await pon('ul[data-lista="menuIdeas.carbsIdeas"] li:first-child [data-texto]', "Wok de arroz yamaní con verduras");
+    if (vk === "pc") { await page.locator("#tu-dia").screenshot({ path: path.join(OUT, "n4-tu-dia-editando.png") }).catch(() => {}); await page.locator("#semana").screenshot({ path: path.join(OUT, "n4-semana-editando.png") }).catch(() => {}); }
     await page.click("#acciones-editar >> text=Guardar cambios");
     await page.waitForFunction(() => /Cambios guardados/.test((document.getElementById("plan-guardado") || {}).textContent || ""), null, { timeout: 10000 });
     const tu2 = await page.$$eval("#tu-dia li", (l) => l.map((x) => x.innerText.replace(/×\s*sacar/, "").replace(/\s+/g, " ").trim()));
     ch("se ven los cambios: hora, ejemplo, nombre, una comida menos y una propia", tu2.length === 5 && tu2[0] === "08:15 Desayuno Café con leche y dos tostadas con queso" && /^\S+ Almuerzo en la oficina/.test(tu2[1]) && tu2[4] === "23:00 Antes de dormir Un té de tilo", tu2);
     const doc2 = tabla(db, "generated_documents").filter((d) => d.type === "meal_plan").slice(-1)[0].output;
     ch("se guarda: la hora nueva en los horarios y lo demás en tuDia (lo no tocado sigue la propuesta)", doc2.habitos.horarios.desayuno === "08:15" && doc2.tuDia.length === 5 && doc2.tuDia[0].t === null && doc2.tuDia[0].e === "Café con leche y dos tostadas con queso" && !doc2.tuDia.some((f) => f.k === "mm"), doc2.tuDia);
+    const lun = doc2.weeklyMenu[0].comidas.find((c) => c.k === "almuerzo");
+    ch("el plato escrito a mano se guarda en el menú (y ya no cuenta como plato de la lista)", lun.t === "Tarta de zapallitos con ensalada" && lun.id === "" && lun.propio === true, lun);
+    ch("y se ve en el menú y como ejemplo del almuerzo en «Tu día»", /Tarta de zapallitos/.test(await page.textContent("#semana")) && /Tarta de zapallitos/.test(await page.textContent("#tu-dia")));
+    ch("los otros platos del menú no cambian", doc2.weeklyMenu[1].comidas.every((c) => c.id), doc2.weeklyMenu[1]);
+    if (hayIdeas) ch("las ideas de menú se pueden cambiar", doc2.menuIdeas.carbsIdeas[0] === "Wok de arroz yamaní con verduras", doc2.menuIdeas);
+    else ch("(este plan no trae ideas de menú)", true);
     const h2 = await page.$$eval("#porciones .porc-cab .hora", (h) => h.map((x) => x.textContent));
     ch("la hora cambiada también se ve en las porciones", h2[0] === "08:15 hs", h2);
     const mail2 = await page.evaluate(() => htmlPlanParaMail());

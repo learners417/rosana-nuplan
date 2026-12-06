@@ -555,6 +555,7 @@
 
   /* ---------- edición del plan ---------- */
   .solo-edicion{display:none;}
+  .editando .semana .plato-btn{display:none;} .editando .semana .pl-ed{display:block;}
   .editando .solo-edicion{display:inline-flex;align-items:center;}
   .editando [data-ruta],.editando [data-texto]{outline:2px dashed var(--accent);outline-offset:2px;border-radius:6px;min-width:2.5em;cursor:text;}
   .editando [data-ruta]:focus,.editando [data-texto]:focus{outline:2px solid var(--coral);background:#fff;}
@@ -3084,9 +3085,10 @@ function agregarTuDia(){
 }
 function horaValida(t){ var m=/^(\d{1,2})[:.,h ]?(\d{2})?\s*(hs?)?$/i.exec(String(t||"").trim()); if(!m) return null; var h=+m[1], mi=m[2]==null?0:+m[2]; if(h>23||mi>59) return null; return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0"); }
 /* lee «Tu día» de la hoja: las horas de las cinco comidas van a habitos.horarios (las usa la app de la consultante); el resto, a d.tuDia */
-function leerTuDia(d, raiz, t){
+function leerTuDia(d, raiz, t, antes){
   var bloque=raiz.querySelector("#tu-dia"); if(!bloque || !(d.habitos && d.habitos.horarios)) return;
-  var base=tuDiaPropuesta(d), porK={}; base.forEach(function(f){ porK[f.k]=f; });
+  // se compara con la propuesta que estaba en pantalla: lo que no se tocó sigue la propuesta (aunque en esta edición cambie el menú o las porciones)
+  var base=tuDiaPropuesta(antes||d), porK={}; base.forEach(function(f){ porK[f.k]=f; });
   var nota=t(bloque.querySelector('[data-ruta="tuDiaNota"]')), notaAuto='Te levantás a las '+(d.habitos.despierta||"")+' y te acostás a las '+(d.habitos.duerme||"")+'. Así se reparten tus comidas, con un ejemplo de cada una.';
   if(nota===notaAuto.replace(/\s+/g," ").trim()) delete d.tuDiaNota; else d.tuDiaNota=nota;
   var hs=Object.assign({}, d.habitos.horarios), cambio=false;
@@ -3264,6 +3266,8 @@ async function mandarPlanApp(){
 
 /* ---------- menú de la semana: tocar una comida y elegir otra del mismo grupo (3 toques), se guarda solo */
 function modeloDelPlan(d){ var m=(d&&d.modeloRo)||{}; return { tipo: m.tipo||NPMenu.dietaDe((plan.pref||{}).dietType), celiaco: m.celiaco!=null ? !!m.celiaco : NPMenu.esCeliaco((plan.pref||{}).intolerances) }; }
+/* con «Editar el plan», cada almuerzo y cena del menú se puede escribir a mano (Ro 4/12: todo editable, más allá de la propuesta) */
+function edSemana(i, c){ return '<span class="pl-ed solo-edicion" data-ruta="sem" data-semana="'+i+'|'+esc(c.k)+'" data-vacio="Plato">'+esc(c.t||"")+'</span>'; }
 function htmlSemana(d){
   var cambia = !!window.NPMenu;
   var porc=conPorciones(d);
@@ -3276,7 +3280,7 @@ function htmlSemana(d){
           var c=(dia.comidas||[]).filter(function(x){ return x.k===mo.k; })[0]; if(!c) return "";
           var nom=NPMenu.nombreMomento(c.k);
           return '<li><span class="mom">'+esc(nom)+'</span>'+(cambia?'<button type="button" class="plato-btn" onclick="cambiarComida('+i+',\''+c.k+'\')" aria-label="Cambiar '+esc(nom)+' del '+esc(dia.dia)+': '+esc(c.t)+'">':'<span class="plato-btn">')+
-            '<span class="pl">'+esc(c.t)+'</span>'+(cambia?'</button>':'</span>')+'</li>';
+            '<span class="pl">'+esc(c.t)+'</span>'+(cambia?'</button>':'</span>')+edSemana(i, c)+'</li>';
         }
         var t=NPPorc.menuDia(d.porciones, i, mo.k); if(!t) return "";
         return '<li><span class="mom">'+esc(NPMenu.nombreMomento(mo.k))+'</span><span class="fijo">'+esc(t)+'</span></li>';
@@ -3284,7 +3288,7 @@ function htmlSemana(d){
       return '<div class="dia-menu"><b class="dia-n">'+esc(dia.dia)+'</b><ul>'+(dia.comidas||[]).filter(function(c){ return !porc || NPPorc.PRINCIPAL[c.k]; }).map(function(c){
         var nom=NPMenu?NPMenu.nombreMomento(c.k):c.k;
         return '<li><span class="mom">'+esc(nom)+'</span>'+(cambia?'<button type="button" class="plato-btn" onclick="cambiarComida('+i+',\''+c.k+'\')" aria-label="Cambiar '+esc(nom)+' del '+esc(dia.dia)+': '+esc(c.t)+'">':'<span class="plato-btn">')+
-          '<span class="pl">'+esc(c.t)+'</span>'+(porc?'':'<small>'+esc(c.p||"")+'</small>')+(cambia?'</button>':'</span>')+'</li>';
+          '<span class="pl">'+esc(c.t)+'</span>'+(porc?'':'<small>'+esc(c.p||"")+'</small>')+(cambia?'</button>':'</span>')+edSemana(i, c)+'</li>';
       }).join("")+'</ul></div>';
     }).join("")+'</div></div>';
 }
@@ -3436,8 +3440,8 @@ function pintarPlan(d){
   }
   if(d.menuIdeas&&((d.menuIdeas.carbsIdeas||[]).length||(d.menuIdeas.proteinIdeas||[]).length)){
     h+='<div class="bloque-res'+(conPorciones(d) && NPPorc.menuDia ? ' no-imprimir' : '')+'"><h3>Ideas de menú</h3><div class="grupos ideas">'+
-      '<div class="grupo"><b>Con carbohidrato</b><ul>'+(d.menuIdeas.carbsIdeas||[]).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul></div>'+
-      '<div class="grupo"><b>Con proteína</b><ul>'+(d.menuIdeas.proteinIdeas||[]).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul></div></div></div>';
+      '<div class="grupo"><b>Con carbohidrato</b>'+edLista("menuIdeas.carbsIdeas", d.menuIdeas.carbsIdeas||[])+'</div>'+
+      '<div class="grupo"><b>Con proteína</b>'+edLista("menuIdeas.proteinIdeas", d.menuIdeas.proteinIdeas||[])+'</div></div></div>';
   }
   if(d.microHabits&&d.microHabits.length){
     h+='<div class="bloque-res"><h3>Micro hábitos para empezar</h3>'+d.microHabits.map(function(m,i){
@@ -3556,7 +3560,14 @@ function leerPlanEditado(base){
     d.dailyPlan=NPPorc.diario(d.porciones);
   }
   if(d.sampleDayMenu && !d.weeklyMenu) d.sampleDayMenu=tarjetas('[data-menu]', function(m){ return {meal:ruta(m,"meal"), dish:ruta(m,"dish")}; }).filter(function(m){ return m.meal||m.dish; });
-  leerTuDia(d, raiz, t);
+  if(d.weeklyMenu) raiz.querySelectorAll('[data-semana]').forEach(function(el){
+    var r=el.getAttribute("data-semana").split("|"), dia=d.weeklyMenu[+r[0]], v=t(el); if(!dia || !v) return;
+    var c=(dia.comidas||[]).filter(function(x){ return x.k===r[1]; })[0];
+    if(c && v!==String(c.t||"").replace(/\s+/g," ").trim()){ c.t=v; c.id=""; c.propio=true; } // escrito a mano: ya no es un plato de la lista
+  });
+  if(d.weeklyMenu && d.weeklyMenu[0] && d.sampleDayMenu && conPorciones(d)) d.sampleDayMenu=(d.weeklyMenu[0].comidas||[]).filter(function(c){ return NPPorc.PRINCIPAL[c.k]; }).map(function(c){ return {meal:NPMenu.nombreMomento(c.k), dish:c.t}; });
+  if(d.menuIdeas){ d.menuIdeas.carbsIdeas=items(raiz,"menuIdeas.carbsIdeas"); d.menuIdeas.proteinIdeas=items(raiz,"menuIdeas.proteinIdeas"); }
+  leerTuDia(d, raiz, t, base);
   if(d.microHabits) d.microHabits=tarjetas('[data-habito]', function(m){ return {habit:ruta(m,"habit"), tip:ruta(m,"tip")}; }).filter(function(m){ return m.habit; });
   if(d.foodGroupsDetail) Object.keys(NOMBRES_GRUPOS).forEach(function(k){ d.foodGroupsDetail[k]=items(raiz,"foodGroupsDetail."+k); });
   if(d.hydrationPlan){

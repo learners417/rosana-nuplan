@@ -119,11 +119,48 @@ function semilla() {
     if (vk === "pc") await page.locator("#perfil-hab").screenshot({ path: path.join(OUT, "n4-perfil.png") }).catch(() => {});
     if (vk === "pc") await page.locator("#tu-dia").screenshot({ path: path.join(OUT, "n4-tu-dia.png") }).catch(() => {});
 
+    T.flujo("EDITAR-DIA-" + vk);
+    await page.click("text=Editar el plan");
+    const editable = await page.$$eval("#tu-dia [data-ruta]", (e) => e.filter((x) => x.isContentEditable).length);
+    ch("con «Editar el plan», «Tu día» se puede cambiar (apertura + hora, comida y ejemplo de cada una)", editable === 16, editable);
+    const pon = async (sel, txt) => { await page.click(sel); await page.keyboard.press("Control+A"); await page.keyboard.type(txt); };
+    await pon('#tu-dia li[data-tudia="desayuno"] [data-ruta="h"]', "8:15");
+    await pon('#tu-dia li[data-tudia="desayuno"] [data-ruta="e"]', "Café con leche y dos tostadas con queso");
+    await pon('#tu-dia li[data-tudia="almuerzo"] [data-ruta="t"]', "Almuerzo en la oficina");
+    await page.click('#tu-dia li[data-tudia="mm"] .quitar-tarjeta');
+    await page.click("#tu-dia >> text=+ agregar una comida");
+    await page.keyboard.type("23:00"); await pon('#tu-dia li[data-tudia="x"] [data-ruta="t"]', "Antes de dormir");
+    await pon('#tu-dia li[data-tudia="x"] [data-ruta="e"]', "Un té de tilo");
+    const hayIdeas = !!(await page.$('ul[data-lista="menuIdeas.carbsIdeas"]'));
+    ch("el menú de la semana se puede escribir a mano (un campo por almuerzo y cena)", (await page.$$eval("#semana [data-semana]", (e) => e.filter((x) => x.isContentEditable && x.offsetParent).length)) >= 10);
+    await pon('#semana [data-semana="0|almuerzo"]', "Tarta de zapallitos con ensalada");
+    if (hayIdeas) await pon('ul[data-lista="menuIdeas.carbsIdeas"] li:first-child [data-texto]', "Wok de arroz yamaní con verduras");
+    if (vk === "pc") { await page.locator("#tu-dia").screenshot({ path: path.join(OUT, "n4-tu-dia-editando.png") }).catch(() => {}); await page.locator("#semana").screenshot({ path: path.join(OUT, "n4-semana-editando.png") }).catch(() => {}); }
+    await page.click("#acciones-editar >> text=Guardar cambios");
+    await page.waitForFunction(() => /Cambios guardados/.test((document.getElementById("plan-guardado") || {}).textContent || ""), null, { timeout: 10000 });
+    const tu2 = await page.$$eval("#tu-dia li", (l) => l.map((x) => x.innerText.replace(/×\s*sacar/, "").replace(/\s+/g, " ").trim()));
+    ch("se ven los cambios: hora, ejemplo, nombre, una comida menos y una propia", tu2.length === 5 && tu2[0] === "08:15 Desayuno Café con leche y dos tostadas con queso" && /^\S+ Almuerzo en la oficina/.test(tu2[1]) && tu2[4] === "23:00 Antes de dormir Un té de tilo", tu2);
+    const doc2 = tabla(db, "generated_documents").filter((d) => d.type === "meal_plan").slice(-1)[0].output;
+    ch("se guarda: la hora nueva en los horarios y lo demás en tuDia (lo no tocado sigue la propuesta)", doc2.habitos.horarios.desayuno === "08:15" && doc2.tuDia.length === 5 && doc2.tuDia[0].t === null && doc2.tuDia[0].e === "Café con leche y dos tostadas con queso" && !doc2.tuDia.some((f) => f.k === "mm"), doc2.tuDia);
+    const lun = doc2.weeklyMenu[0].comidas.find((c) => c.k === "almuerzo");
+    ch("el plato escrito a mano se guarda en el menú (y ya no cuenta como plato de la lista)", lun.t === "Tarta de zapallitos con ensalada" && lun.id === "" && lun.propio === true, lun);
+    ch("y se ve en el menú y como ejemplo del almuerzo en «Tu día»", /Tarta de zapallitos/.test(await page.textContent("#semana")) && /Tarta de zapallitos/.test(await page.textContent("#tu-dia")));
+    ch("los otros platos del menú no cambian", doc2.weeklyMenu[1].comidas.every((c) => c.id), doc2.weeklyMenu[1]);
+    if (hayIdeas) ch("las ideas de menú se pueden cambiar", doc2.menuIdeas.carbsIdeas[0] === "Wok de arroz yamaní con verduras", doc2.menuIdeas);
+    else ch("(este plan no trae ideas de menú)", true);
+    const h2 = await page.$$eval("#porciones .porc-cab .hora", (h) => h.map((x) => x.textContent));
+    ch("la hora cambiada también se ve en las porciones", h2[0] === "08:15 hs", h2);
+    const mail2 = await page.evaluate(() => htmlPlanParaMail());
+    ch("el mail lleva «Tu día» como quedó, sin botones de edición", /Antes de dormir/.test(mail2.texto) && !/agregar una comida|× sacar/.test(mail2.texto + mail2.html), mail2.texto.slice(0, 200));
+    await page.evaluate(() => pintarPlan(JSON.parse(JSON.stringify(plan.resultado))));
+    const tu3 = await page.$$eval("#tu-dia li", (l) => l.length);
+    ch("al volver a abrir el plan, «Tu día» queda como Ro lo dejó", tu3 === 5 && /Antes de dormir/.test(await page.textContent("#tu-dia")), tu3);
+
     T.flujo("APP-" + vk);
     await page.click("#btn-plan-app"); await page.waitForSelector('#pa-lista input[name="pa-c"]:checked', { timeout: 8000 });
     await page.click("#pa-ok"); await page.waitForFunction(() => /^Listo/.test((document.getElementById("pa-est") || {}).textContent || ""), null, { timeout: 8000 });
     const pp = tabla(db, "programa_planes").slice(-1)[0];
-    ch("a la app de la consultante le llegan los horarios (y no el puntaje)", pp && pp.plan.horarios && pp.plan.horarios.desayuno === "06:30" && !/puntaje|perfil/.test(JSON.stringify(pp.plan)), pp && pp.plan.horarios);
+    ch("a la app de la consultante le llegan los horarios (y no el puntaje)", pp && pp.plan.horarios && pp.plan.horarios.desayuno === "08:15" && !/puntaje|perfil/.test(JSON.stringify(pp.plan)), pp && pp.plan.horarios);
 
     T.flujo("SIN-" + vk);
     await page.evaluate(() => otraPaciente());

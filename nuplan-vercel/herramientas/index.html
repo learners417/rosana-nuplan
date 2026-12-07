@@ -555,6 +555,7 @@
 
   /* ---------- edición del plan ---------- */
   .solo-edicion{display:none;}
+  .editando .semana .plato-btn{display:none;} .editando .semana .pl-ed{display:block;}
   .editando .solo-edicion{display:inline-flex;align-items:center;}
   .editando [data-ruta],.editando [data-texto]{outline:2px dashed var(--accent);outline-offset:2px;border-radius:6px;min-width:2.5em;cursor:text;}
   .editando [data-ruta]:focus,.editando [data-texto]:focus{outline:2px solid var(--coral);background:#fff;}
@@ -3047,15 +3048,63 @@ function htmlPerfilHab(hb, enPaso){
     (emp.length?'<p class="nota" style="margin:4px 0 0">Para empezar: '+emp.map(function(k){ var a=NPHab.area(k); return a ? a.t.toLowerCase() : k; }).join(", ")+'.</p>':'');
   return enPaso ? cuerpo : '<div class="bloque-res perfil-hab" id="perfil-hab"><h3>Tu perfil de hábitos</h3>'+cuerpo+'</div>';
 }
-function htmlTuDia(d){
-  var hb=d && d.habitos, hs=hb && hb.horarios; if(!hs) return "";
-  var porc=conPorciones(d) && NPPorc.menuDia, lunes=(d.weeklyMenu||[])[0]||{}, liviana=!!(d.porciones && d.porciones.cenaSinCarbo!==false);
-  var filas=NPPorc.MOMENTOS.map(function(mo){
+/* «Tu día»: la propuesta sale sola (horarios del cuestionario + un ejemplo de cada comida) y Rosana la cambia toda con «Editar el plan»:
+   hora, nombre y ejemplo de cada comida, sacar una o sumar otra (Ro 4/12). En d.tuDia se guarda solo lo que cambió a mano:
+   lo que queda en null sigue la propuesta (si cambian las porciones, el ejemplo se actualiza solo). */
+function tuDiaPropuesta(d){
+  var hb=d && d.habitos, hs=(hb && hb.horarios)||{}, porc=conPorciones(d) && NPPorc.menuDia, lunes=(d.weeklyMenu||[])[0]||{}, liviana=!!(d.porciones && d.porciones.cenaSinCarbo!==false);
+  return NPPorc.MOMENTOS.map(function(mo){
     var ej="";
     if(NPPorc.PRINCIPAL[mo.k]){ var c=(lunes.comidas||[]).filter(function(x){ return x.k===mo.k; })[0]; if(c) ej=c.t; }
     else if(porc) ej=NPPorc.menuDia(d.porciones, 0, mo.k)||"";
-    return '<li><span class="h">'+esc(hs[mo.k])+'</span> <span class="c">'+esc(mo.k==="cena" && liviana ? "Cena liviana" : mo.t)+'</span>'+(ej?' <span class="e">'+esc(ej)+'</span>':'')+'</li>'; }).join("");
-  return '<div class="bloque-res" id="tu-dia"><h3>Tu día</h3><p class="nota-semana">Te levantás a las '+esc(hb.despierta||"")+' y te acostás a las '+esc(hb.duerme||"")+'. Así se reparten tus comidas, con un ejemplo de cada una.</p><ol class="tu-dia">'+filas+'</ol></div>';
+    return { k:mo.k, h:hs[mo.k]||"", t:mo.k==="cena" && liviana ? "Cena liviana" : mo.t, e:ej||"" };
+  });
+}
+function tuDiaFilas(d){
+  var base=tuDiaPropuesta(d), porK={}; base.forEach(function(f){ porK[f.k]=f; });
+  if(!Array.isArray(d.tuDia)) return base;
+  return d.tuDia.map(function(f){ var b=porK[f.k]||{k:f.k,h:"",t:"",e:""};
+    function v(c){ return f[c]!=null ? String(f[c]) : b[c]; }
+    return { k:f.k, h:porK[f.k] ? b.h : v("h"), t:v("t"), e:v("e") };
+  });
+}
+function htmlTuDiaFila(f){
+  return '<li data-tudia="'+esc(f.k||"x")+'">'+edQuitarTarjeta()+edTexto("h", f.h, "span", "h", "Hora")+' '+edTexto("t", f.t, "span", "c", "Comida")+' '+edTexto("e", f.e, "span", "e", "Qué come (opcional)")+'</li>';
+}
+function htmlTuDia(d){
+  var hb=d && d.habitos, hs=hb && hb.horarios; if(!hs) return "";
+  var intro = d.tuDiaNota!=null ? d.tuDiaNota : 'Te levantás a las '+(hb.despierta||"")+' y te acostás a las '+(hb.duerme||"")+'. Así se reparten tus comidas, con un ejemplo de cada una.';
+  return '<div class="bloque-res" id="tu-dia"><h3>Tu día</h3>'+edTexto("tuDiaNota", intro, "p", "nota-semana", "Texto de apertura (opcional)")+
+    '<ol class="tu-dia" id="tu-dia-lista">'+tuDiaFilas(d).map(htmlTuDiaFila).join("")+'</ol>'+
+    '<button type="button" class="agregar-item solo-edicion" onclick="agregarTuDia()">+ agregar una comida</button></div>';
+}
+function agregarTuDia(){
+  var ol=$("tu-dia-lista"); if(!ol) return;
+  ol.insertAdjacentHTML("beforeend", htmlTuDiaFila({k:"x", h:"", t:"", e:""}));
+  var li=ol.lastElementChild; editablesDe(li).forEach(activarEdicion); li.querySelector('[data-ruta="h"]').focus();
+}
+function horaValida(t){ var m=/^(\d{1,2})[:.,h ]?(\d{2})?\s*(hs?)?$/i.exec(String(t||"").trim()); if(!m) return null; var h=+m[1], mi=m[2]==null?0:+m[2]; if(h>23||mi>59) return null; return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0"); }
+/* lee «Tu día» de la hoja: las horas de las cinco comidas van a habitos.horarios (las usa la app de la consultante); el resto, a d.tuDia */
+function leerTuDia(d, raiz, t, antes){
+  var bloque=raiz.querySelector("#tu-dia"); if(!bloque || !(d.habitos && d.habitos.horarios)) return;
+  // se compara con la propuesta que estaba en pantalla: lo que no se tocó sigue la propuesta (aunque en esta edición cambie el menú o las porciones)
+  var base=tuDiaPropuesta(antes||d), porK={}; base.forEach(function(f){ porK[f.k]=f; });
+  var nota=t(bloque.querySelector('[data-ruta="tuDiaNota"]')), notaAuto='Te levantás a las '+(d.habitos.despierta||"")+' y te acostás a las '+(d.habitos.duerme||"")+'. Así se reparten tus comidas, con un ejemplo de cada una.';
+  if(nota===notaAuto.replace(/\s+/g," ").trim()) delete d.tuDiaNota; else d.tuDiaNota=nota;
+  var hs=Object.assign({}, d.habitos.horarios), cambio=false;
+  var filas=Array.prototype.map.call(bloque.querySelectorAll("li[data-tudia]"), function(li){
+    var k=li.getAttribute("data-tudia"), b=porK[k], f={k:b?k:"x"};
+    var h=t(li.querySelector('[data-ruta="h"]')), hv=horaValida(h);
+    ["t","e"].forEach(function(c){ var v=t(li.querySelector('[data-ruta="'+c+'"]')); f[c] = b && v===String(b[c]||"").replace(/\s+/g," ").trim() ? null : v; });
+    if(b){ if(hv && hv!==b.h){ hs[k]=hv; cambio=true; } }
+    else f.h = hv || h;
+    if(!b && !f.h && !f.t && !f.e) return null;
+    if(b) cambio = cambio || f.t!==null || f.e!==null;
+    return f;
+  }).filter(Boolean);
+  d.habitos.horarios=hs;
+  var igual = !cambio && filas.length===base.length && filas.every(function(f, i){ return f.k===base[i].k; });
+  if(igual) delete d.tuDia; else d.tuDia=filas;
 }
 function htmlPorciones(d){
   var P=NPPorc, p=d.porciones, est=P.estado(p);
@@ -3217,6 +3266,8 @@ async function mandarPlanApp(){
 
 /* ---------- menú de la semana: tocar una comida y elegir otra del mismo grupo (3 toques), se guarda solo */
 function modeloDelPlan(d){ var m=(d&&d.modeloRo)||{}; return { tipo: m.tipo||NPMenu.dietaDe((plan.pref||{}).dietType), celiaco: m.celiaco!=null ? !!m.celiaco : NPMenu.esCeliaco((plan.pref||{}).intolerances) }; }
+/* con «Editar el plan», cada almuerzo y cena del menú se puede escribir a mano (Ro 4/12: todo editable, más allá de la propuesta) */
+function edSemana(i, c){ return '<span class="pl-ed solo-edicion" data-ruta="sem" data-semana="'+i+'|'+esc(c.k)+'" data-vacio="Plato">'+esc(c.t||"")+'</span>'; }
 function htmlSemana(d){
   var cambia = !!window.NPMenu;
   var porc=conPorciones(d);
@@ -3229,7 +3280,7 @@ function htmlSemana(d){
           var c=(dia.comidas||[]).filter(function(x){ return x.k===mo.k; })[0]; if(!c) return "";
           var nom=NPMenu.nombreMomento(c.k);
           return '<li><span class="mom">'+esc(nom)+'</span>'+(cambia?'<button type="button" class="plato-btn" onclick="cambiarComida('+i+',\''+c.k+'\')" aria-label="Cambiar '+esc(nom)+' del '+esc(dia.dia)+': '+esc(c.t)+'">':'<span class="plato-btn">')+
-            '<span class="pl">'+esc(c.t)+'</span>'+(cambia?'</button>':'</span>')+'</li>';
+            '<span class="pl">'+esc(c.t)+'</span>'+(cambia?'</button>':'</span>')+edSemana(i, c)+'</li>';
         }
         var t=NPPorc.menuDia(d.porciones, i, mo.k); if(!t) return "";
         return '<li><span class="mom">'+esc(NPMenu.nombreMomento(mo.k))+'</span><span class="fijo">'+esc(t)+'</span></li>';
@@ -3237,7 +3288,7 @@ function htmlSemana(d){
       return '<div class="dia-menu"><b class="dia-n">'+esc(dia.dia)+'</b><ul>'+(dia.comidas||[]).filter(function(c){ return !porc || NPPorc.PRINCIPAL[c.k]; }).map(function(c){
         var nom=NPMenu?NPMenu.nombreMomento(c.k):c.k;
         return '<li><span class="mom">'+esc(nom)+'</span>'+(cambia?'<button type="button" class="plato-btn" onclick="cambiarComida('+i+',\''+c.k+'\')" aria-label="Cambiar '+esc(nom)+' del '+esc(dia.dia)+': '+esc(c.t)+'">':'<span class="plato-btn">')+
-          '<span class="pl">'+esc(c.t)+'</span>'+(porc?'':'<small>'+esc(c.p||"")+'</small>')+(cambia?'</button>':'</span>')+'</li>';
+          '<span class="pl">'+esc(c.t)+'</span>'+(porc?'':'<small>'+esc(c.p||"")+'</small>')+(cambia?'</button>':'</span>')+edSemana(i, c)+'</li>';
       }).join("")+'</ul></div>';
     }).join("")+'</div></div>';
 }
@@ -3277,7 +3328,7 @@ function htmlPlanParaMail(){
     h4:"margin:12px 0 6px;font-size:14px;letter-spacing:1px;text-transform:uppercase;color:#c53a1e;font-weight:700",
     p:"margin:0 0 8px;font-size:16px", li:"margin:0 0 5px;font-size:16px", caja:"margin:0 0 12px;padding:12px 14px;background:#fff6f3;border-radius:10px" };
   var txt=[];
-  function plano(el){ var c=el; if(el.querySelector && el.querySelector("select")){ c=el.cloneNode(true); c.querySelectorAll("select").forEach(function(x){ x.remove(); }); } return String(c.textContent||"").replace(/\s+/g," ").trim(); }
+  function plano(el){ var c=el; if(el.querySelector && el.querySelector("select,button,.solo-edicion")){ c=el.cloneNode(true); c.querySelectorAll("select,button,.solo-edicion").forEach(function(x){ x.remove(); }); } return String(c.textContent||"").replace(/\s+/g," ").trim(); }
   function nodo(el){
     if(el.nodeType===3) return esc(el.textContent.replace(/\s+/g," "));
     if(el.nodeType!==1) return "";
@@ -3389,8 +3440,8 @@ function pintarPlan(d){
   }
   if(d.menuIdeas&&((d.menuIdeas.carbsIdeas||[]).length||(d.menuIdeas.proteinIdeas||[]).length)){
     h+='<div class="bloque-res'+(conPorciones(d) && NPPorc.menuDia ? ' no-imprimir' : '')+'"><h3>Ideas de menú</h3><div class="grupos ideas">'+
-      '<div class="grupo"><b>Con carbohidrato</b><ul>'+(d.menuIdeas.carbsIdeas||[]).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul></div>'+
-      '<div class="grupo"><b>Con proteína</b><ul>'+(d.menuIdeas.proteinIdeas||[]).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul></div></div></div>';
+      '<div class="grupo"><b>Con carbohidrato</b>'+edLista("menuIdeas.carbsIdeas", d.menuIdeas.carbsIdeas||[])+'</div>'+
+      '<div class="grupo"><b>Con proteína</b>'+edLista("menuIdeas.proteinIdeas", d.menuIdeas.proteinIdeas||[])+'</div></div></div>';
   }
   if(d.microHabits&&d.microHabits.length){
     h+='<div class="bloque-res"><h3>Micro hábitos para empezar</h3>'+d.microHabits.map(function(m,i){
@@ -3509,6 +3560,14 @@ function leerPlanEditado(base){
     d.dailyPlan=NPPorc.diario(d.porciones);
   }
   if(d.sampleDayMenu && !d.weeklyMenu) d.sampleDayMenu=tarjetas('[data-menu]', function(m){ return {meal:ruta(m,"meal"), dish:ruta(m,"dish")}; }).filter(function(m){ return m.meal||m.dish; });
+  if(d.weeklyMenu) raiz.querySelectorAll('[data-semana]').forEach(function(el){
+    var r=el.getAttribute("data-semana").split("|"), dia=d.weeklyMenu[+r[0]], v=t(el); if(!dia || !v) return;
+    var c=(dia.comidas||[]).filter(function(x){ return x.k===r[1]; })[0];
+    if(c && v!==String(c.t||"").replace(/\s+/g," ").trim()){ c.t=v; c.id=""; c.propio=true; } // escrito a mano: ya no es un plato de la lista
+  });
+  if(d.weeklyMenu && d.weeklyMenu[0] && d.sampleDayMenu && conPorciones(d)) d.sampleDayMenu=(d.weeklyMenu[0].comidas||[]).filter(function(c){ return NPPorc.PRINCIPAL[c.k]; }).map(function(c){ return {meal:NPMenu.nombreMomento(c.k), dish:c.t}; });
+  if(d.menuIdeas){ d.menuIdeas.carbsIdeas=items(raiz,"menuIdeas.carbsIdeas"); d.menuIdeas.proteinIdeas=items(raiz,"menuIdeas.proteinIdeas"); }
+  leerTuDia(d, raiz, t, base);
   if(d.microHabits) d.microHabits=tarjetas('[data-habito]', function(m){ return {habit:ruta(m,"habit"), tip:ruta(m,"tip")}; }).filter(function(m){ return m.habit; });
   if(d.foodGroupsDetail) Object.keys(NOMBRES_GRUPOS).forEach(function(k){ d.foodGroupsDetail[k]=items(raiz,"foodGroupsDetail."+k); });
   if(d.hydrationPlan){
@@ -3542,7 +3601,7 @@ function agregarItemDespues(li){
   var nuevo=li.nextElementSibling.querySelector("[data-texto]"); activarEdicion(nuevo); nuevo.focus();
 }
 function quitarItem(btn){ var li=btn.closest("li"); if(li) li.remove(); }
-function quitarTarjeta(btn){ var t=btn.closest("[data-comida],[data-menu],[data-habito],[data-reco],[data-sust],[data-general]"); if(t) t.remove(); }
+function quitarTarjeta(btn){ var t=btn.closest("[data-comida],[data-menu],[data-habito],[data-reco],[data-sust],[data-general],[data-tudia]"); if(t) t.remove(); }
 function agregarComida(){
   var cont=$("comidas"); if(!cont) return;
   cont.insertAdjacentHTML("beforeend", htmlComida({type:"",title:"",items:[""],tip:""}));
